@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IVR 分岐フロー設定</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#f5f5f5;padding:2rem;color:#1a1a1a}
+.wrap{max-width:760px;margin:0 auto;background:#fff;border-radius:12px;padding:1.5rem;border:1px solid #e5e5e5}
+h1{font-size:15px;font-weight:500;margin-bottom:1.5rem;color:#444}
+.toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.layer-label{font-size:12px;color:#888;font-weight:500;letter-spacing:.04em}
+.add-btn{display:flex;align-items:center;gap:6px;font-size:13px;padding:6px 12px;background:#fff;border:1px solid #d0d0d0;border-radius:8px;cursor:pointer;color:#333}
+.add-btn:hover:not(:disabled){background:#f5f5f5}
+.add-btn:disabled{opacity:.35;cursor:not-allowed}
+.layer-section{margin-bottom:1.25rem}
+
+/* ===== branch wrapper ===== */
+.branch-wrap{margin-bottom:6px}
+.branch-wrap.expanded .branch-row{border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-color:transparent;}
+
+/* ===== branch row ===== */
+.branch-row{
+  display:flex;align-items:center;gap:8px;
+  padding:9px 12px;background:#fff;
+  border:1px solid #e8e8e8;border-radius:8px;
+  cursor:pointer;
+  transition:border-color .15s,background .15s,opacity .15s,box-shadow .15s;
+  user-select:none;
+}
+.branch-row:hover{border-color:#bbb;background:#fafafa;}
+.branch-row.selected{border:1.5px solid #378ADD;background:#F0F7FF;}
+.branch-row.selected .display-no{background:#378ADD;border-color:#2a6bb0;color:#fff;}
+.branch-row.selected .branch-name-text{color:#0C447C;font-weight:500;}
+.branch-row.selected .path-badge{background:#d0e8f8;color:#0C447C;border-color:#a8d0ee;}
+.branch-row.dim{opacity:.35}
+.branch-row.dragging{opacity:.3;box-shadow:0 4px 14px rgba(0,0,0,.12);border-color:#378ADD;cursor:grabbing;}
+.branch-row.drag-over{border-color:#378ADD;border-style:dashed;background:#E8F3FF;}
+
+.drag-handle{display:flex;align-items:center;color:#ccc;font-size:15px;cursor:grab;padding:0 2px;flex-shrink:0;}
+.drag-handle:hover{color:#999}
+.drag-handle:active{cursor:grabbing}
+
+.display-no{
+  min-width:26px;height:26px;border-radius:50%;
+  background:#f2f2f2;border:1px solid #e0e0e0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:600;color:#555;flex-shrink:0;
+  transition:background .15s,color .15s,border-color .15s;
+}
+.path-badge{
+  font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;
+  background:#f0f0f0;color:#666;border:1px solid #e0e0e0;
+  flex-shrink:0;letter-spacing:.02em;transition:background .15s,color .15s;white-space:nowrap;
+}
+
+/* 分岐名入力（row内） */
+.branch-name-input{
+  flex:1;border:none;background:transparent;font-size:13px;color:#1a1a1a;
+  outline:none;min-width:0;cursor:text;
+}
+.branch-name-input::placeholder{color:#bbb}
+.branch-char-count{font-size:11px;color:#bbb;flex-shrink:0;font-variant-numeric:tabular-nums}
+
+/* 区切り */
+.row-sep{width:1px;height:16px;background:#e0e0e0;flex-shrink:0}
+
+.trash-btn{
+  width:28px;height:28px;border:none;background:transparent;border-radius:6px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  color:#E24B4A;font-size:15px;flex-shrink:0;transition:background .12s,color .12s;
+}
+.trash-btn:hover{background:#FCEBEB;}
+
+/* 展開ボタン */
+.expand-btn{
+  width:28px;height:28px;border:none;background:transparent;border-radius:6px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  color:#888;font-size:14px;flex-shrink:0;transition:background .12s,color .12s,transform .2s;
+}
+.expand-btn:hover{background:#f0f0f0;color:#333}
+.expand-btn.open{transform:rotate(180deg)}
+
+/* ===== detail panel ===== */
+.detail-panel{
+  border:1px solid #e8e8e8;border-top:none;
+  border-bottom-left-radius:8px;border-bottom-right-radius:8px;
+  background:#fafafa;padding:18px 20px;
+  display:none;
+}
+.branch-wrap.expanded .detail-panel{display:block;}
+
+.field-row{display:flex;align-items:flex-start;gap:12px;margin-bottom:16px}
+.field-row:last-child{margin-bottom:0}
+.field-label{font-size:12px;color:#666;width:120px;flex-shrink:0;padding-top:7px;font-weight:500}
+.field-body{flex:1;min-width:0}
+
+/* セレクト */
+.action-select{
+  font-size:13px;padding:6px 28px 6px 10px;border:1px solid #d0d0d0;border-radius:6px;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23888'/%3E%3C/svg%3E") no-repeat right 10px center;
+  appearance:none;color:#1a1a1a;cursor:pointer;
+}
+.action-select:focus{outline:none;border-color:#378ADD}
+
+/* 音声案内エリア */
+.voice-box{background:#fff;border:1px solid #e0e0e0;border-radius:8px;padding:14px 16px}
+.voice-fixed{font-size:12px;color:#555;line-height:1.7;margin-bottom:10px}
+
+/* 階層アナウンスエリア */
+.layer-announce{margin-bottom:10px;}
+.announce-block{
+  background:#EEF6EE;border:1px solid #B8DDB8;border-radius:8px;
+  padding:10px 14px;margin-bottom:6px;
+}
+.announce-block-header{
+  display:flex;align-items:center;gap:6px;
+  font-size:10px;font-weight:600;color:#5a9a5a;
+  letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px;
+}
+.announce-parent-label{
+  font-size:11px;color:#888;margin-bottom:4px;
+}
+.announce-text{
+  font-size:13px;color:#2d4a2d;line-height:1.8;
+  background:#fff;border:1px solid #c8e8c8;border-radius:5px;
+  padding:8px 10px;
+}
+.announce-textarea{
+  width:100%;font-size:13px;color:#2d4a2d;line-height:1.8;
+  background:#fff;border:1px solid #c8e8c8;border-radius:5px;
+  padding:8px 10px;resize:vertical;min-height:60px;
+  font-family:inherit;
+}
+.announce-textarea:focus{outline:none;border-color:#5a9a5a;}
+.voice-textarea{
+  width:100%;border:1px solid #d8d8d8;border-radius:6px;
+  padding:8px 10px;font-size:13px;color:#1a1a1a;resize:vertical;
+  min-height:80px;font-family:inherit;line-height:1.6;
+}
+.voice-textarea:focus{outline:none;border-color:#378ADD}
+.voice-char{font-size:11px;color:#bbb;text-align:right;margin-top:4px}
+.voice-repeat{font-size:12px;color:#888;margin-top:10px}
+/* 音声プレーヤー */
+.player{display:flex;align-items:center;gap:8px;margin-top:10px}
+.play-btn{width:30px;height:30px;border-radius:50%;border:1px solid #d0d0d0;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#555;font-size:14px;flex-shrink:0}
+.play-btn:hover{background:#f0f0f0}
+.player-time{font-size:12px;color:#888;flex-shrink:0}
+.player-bar{flex:1;height:4px;background:#e0e0e0;border-radius:2px;cursor:pointer;position:relative}
+.player-prog{height:4px;background:#378ADD;border-radius:2px;width:0%}
+
+/* OFF/ON トグル */
+.toggle-wrap{display:flex;align-items:center;gap:0}
+.toggle-opt{font-size:12px;padding:5px 14px;border:1px solid #d0d0d0;cursor:pointer;transition:background .12s,color .12s;font-weight:500}
+.toggle-opt:first-child{border-radius:6px 0 0 6px;border-right:none}
+.toggle-opt:last-child{border-radius:0 6px 6px 0}
+.toggle-opt.active-off{background:#e8e8e8;color:#555;border-color:#ccc}
+.toggle-opt.active-on{background:#378ADD;color:#fff;border-color:#2a6bb0}
+.toggle-opt:not(.active-off):not(.active-on){background:#fff;color:#aaa}
+
+/* 転送先 */
+.transfer-list{display:flex;flex-direction:column;gap:8px}
+.transfer-item{display:flex;align-items:center;gap:8px}
+.transfer-input{
+  flex:1;border:1px solid #d0d0d0;border-radius:6px;
+  padding:7px 10px;font-size:13px;color:#1a1a1a;
+}
+.transfer-input:focus{outline:none;border-color:#378ADD}
+.transfer-del{width:26px;height:26px;border-radius:50%;border:1px solid #d0d0d0;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#888;font-size:14px;flex-shrink:0}
+.transfer-del:hover{background:#FCEBEB;color:#A32D2D;border-color:#f5c6c6}
+.add-transfer-btn{display:flex;align-items:center;gap:6px;font-size:13px;color:#378ADD;background:none;border:none;cursor:pointer;padding:4px 0;font-weight:500}
+.add-transfer-btn:hover{text-decoration:underline}
+
+.section-block{padding-bottom:20px}
+.section-title{font-size:13px;font-weight:600;color:#333;margin-bottom:16px}
+.section-divider{border:none;border-top:1px solid #e8e8e8;margin:0 0 20px}
+
+/* 営業時間タブ */
+.hours-tab-wrap{display:flex;border-bottom:2px solid #e8e8e8;gap:0;margin-bottom:0}
+.hours-tab{
+  padding:8px 24px;font-size:13px;font-weight:500;
+  border:none;background:transparent;cursor:pointer;
+  color:#888;border-bottom:2px solid transparent;
+  margin-bottom:-2px;transition:color .15s,border-color .15s;
+}
+.hours-tab:hover{color:#378ADD}
+.hours-tab.active{color:#378ADD;border-bottom:2px solid #378ADD;font-weight:600}
+.sel-hint{font-size:12px;color:#185FA5;margin-bottom:6px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.warn-hint{font-size:12px;color:#c07a00;background:#fff8e6;border:1px solid #f5d98a;border-radius:6px;padding:6px 10px;margin-bottom:6px;line-height:1.6}
+
+
+
+
+/* ===== モーダル ===== */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:#fff;border-radius:14px;padding:28px 28px 22px;max-width:400px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,.18);animation:fadeIn .18s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+.modal-icon{text-align:center;margin-bottom:14px;font-size:32px;color:#E24B4A}
+.modal-title{font-size:15px;font-weight:600;color:#1a1a1a;margin-bottom:10px;text-align:center}
+.modal-body{font-size:13px;color:#555;line-height:1.7;margin-bottom:6px;text-align:center}
+.modal-warn{font-size:12px;color:#A32D2D;background:#FFF4F4;border:1px solid #F5C6C6;border-radius:8px;padding:10px 14px;margin:14px 0 20px;line-height:1.7;text-align:left;}
+.modal-warn i{vertical-align:middle;margin-right:4px;}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;}
+.btn-cancel{padding:8px 18px;border:1px solid #d0d0d0;border-radius:8px;background:#fff;color:#555;font-size:13px;cursor:pointer;}
+.btn-cancel:hover{background:#f5f5f5}
+.btn-delete{padding:8px 18px;border:none;border-radius:8px;background:#E24B4A;color:#fff;font-size:13px;font-weight:500;cursor:pointer;}
+.btn-delete:hover{background:#c73c3b}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="section-block">
+    <div class="section-title">入電時のアクション</div>
+    <div class="field-row">
+      <div class="field-label">冒頭のアナウンス</div>
+      <div class="field-body">
+        <div class="voice-box">
+          <div class="field-row" style="margin-bottom:8px;align-items:flex-start">
+            <div class="field-label" style="width:80px;font-size:12px;padding-top:6px">再生テキスト</div>
+            <div class="field-body" style="position:relative">
+              <textarea class="voice-textarea" id="intro-text" maxlength="100" placeholder="冒頭アナウンスを入力してください" style="padding-right:52px">お電話ありがとうございます。○○ホテルでございます。こちらの通話はサービス向上のため、録音および文字起こしをさせていただきます。あらかじめご了承くださいますよう、よろしくお願いいたします。</textarea>
+              <span style="position:absolute;bottom:8px;right:10px;font-size:11px;color:#bbb"><span id="intro-count">0</span>/100</span>
+            </div>
+          </div>
+          <div class="player">
+            <button class="play-btn" title="再生"><i class="ti ti-player-play"></i></button>
+            <span class="player-time">0:00/0:24</span>
+            <div class="player-bar"><div class="player-prog"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 営業時間外の個別設定 -->
+    <div class="field-row" style="margin-top:16px">
+      <div class="field-label">営業時間外の<br>個別設定</div>
+      <div class="field-body">
+        <div class="toggle-wrap">
+          <button class="toggle-opt active-off" id="intro-oh-off" onclick="setIntroOutsideHours(false)">OFF</button>
+          <button class="toggle-opt" id="intro-oh-on" onclick="setIntroOutsideHours(true)">ON</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="intro-oh-detail" style="display:none">
+      <!-- 音声案内エリア -->
+      <div id="intro-oh-voice" class="field-row" style="margin-top:12px">
+        <div class="field-label">冒頭のアナウンス<br>（営業時間外）</div>
+        <div class="field-body">
+          <div class="voice-box">
+            <div class="voice-fixed">お電話ありがとうございます。こちららの通話はサービス向上のため、録音および文字起こしをさせていただきます。あらかじめご了承くださいますよう、よろしくお願いいたします。</div>
+            <textarea class="voice-textarea" id="intro-oh-text" maxlength="100" placeholder="営業時間外のアナウンス内容を入力してください" style="padding-right:52px"></textarea>
+            <div class="voice-char"><span id="intro-oh-count">0</span>/100</div>
+            <div class="voice-repeat">アナウンスをもう一度聞きたい場合は、0、を押してください。</div>
+            <div class="player">
+              <button class="play-btn" title="再生"><i class="ti ti-player-play"></i></button>
+              <span class="player-time">0:00/0:24</span>
+              <div class="player-bar"><div class="player-prog"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <h1>分岐フロー設定</h1>
+
+  <!-- 営業時間タブ（営業時間外ON時のみ表示） -->
+  <div id="hours-tabs" style="display:none;margin-bottom:16px">
+    <div class="hours-tab-wrap">
+      <button class="hours-tab active" id="tab-open" onclick="switchHoursTab('open')">営業時間内</button>
+      <button class="hours-tab" id="tab-closed" onclick="switchHoursTab('closed')">営業時間外</button>
+    </div>
+  </div>
+
+  <div class="layer-section">
+    <div class="toolbar">
+      <div class="layer-label">第一階層</div>
+      <button class="add-btn" onclick="addBranch(1)"><i class="ti ti-plus"></i>分岐を追加</button>
+    </div>
+    <div id="announce1" class="layer-announce"></div>
+    <div id="layer1"></div>
+  </div>
+
+  <div class="layer-section">
+    <div class="toolbar">
+      <div class="layer-label">第二階層</div>
+      <button class="add-btn" id="addL2Btn" onclick="addBranch(2)" disabled><i class="ti ti-plus"></i>分岐を追加</button>
+    </div>
+    <div id="announce2" class="layer-announce"></div>
+    <div id="l2hint"></div>
+    <div id="layer2"></div>
+  </div>
+
+  <div class="layer-section">
+    <div class="toolbar">
+      <div class="layer-label">第三階層</div>
+      <button class="add-btn" id="addL3Btn" onclick="addBranch(3)" disabled><i class="ti ti-plus"></i>分岐を追加</button>
+    </div>
+    <div id="announce3" class="layer-announce"></div>
+    <div id="l3hint"></div>
+    <div id="layer3"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-icon"><i class="ti ti-trash"></i></div>
+    <div class="modal-title" id="modalTitle">分岐を削除しますか？</div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-warn" id="modalWarn" style="display:none">
+      <i class="ti ti-alert-triangle"></i>
+      削除後、続く分岐の番号が自動で繰り上げされます。調整を行なってください。
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">キャンセル</button>
+      <button class="btn-delete" id="modalConfirmBtn">削除する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const MAX_CHILDREN = 9;
+let selUuid = null, counter = 0;
+let dragUuid = null, dragLayer = null;
+let pendingDeleteUuid = null;
+const expandedSet = new Set();
+let currentTab = 'open'; // 'open' | 'closed'
+
+/* ===== データ（営業時間内・外を別管理） ===== */
+function makeBranches(){
+  return [
+    { uuid:'a001', parentUuid:null,   layer:1, label:'ご予約・空室確認', deleted:false, action:'ai', voiceText:'発信音の後にご質問をお話しください。AIが回答いたします。', transferNos:[] },
+    { uuid:'a002', parentUuid:null,   layer:1, label:'急がない要件',     deleted:false, action:'ai', voiceText:'', transferNos:[] },
+    { uuid:'a003', parentUuid:null,   layer:1, label:'その他のお問合せ', deleted:false, action:'ai', voiceText:'', transferNos:[] },
+    { uuid:'b001', parentUuid:'a001', layer:2, label:'宿泊予約',         deleted:false, action:'ai', voiceText:'', transferNos:[] },
+    { uuid:'b002', parentUuid:'a002', layer:2, label:'折り返し登録',     deleted:false, action:'ai', voiceText:'', transferNos:[] },
+    { uuid:'b003', parentUuid:'a003', layer:2, label:'資料請求',         deleted:false, action:'ai', voiceText:'', transferNos:[] },
+    { uuid:'c001', parentUuid:'b001', layer:3, label:'当日予約',         deleted:false, action:'ai', voiceText:'', transferNos:[] },
+    { uuid:'c002', parentUuid:'b002', layer:3, label:'電話番号登録',     deleted:false, action:'ai', voiceText:'', transferNos:[] },
+  ];
+}
+
+const S = {
+  announceTexts: { open:{}, closed:{} },
+  open:   makeBranches(),
+  closed: makeBranches(),
+};
+
+/* 現在のタブのデータを返す */
+function branches(){ return S[currentTab]; }
+function announceTexts(){ return S.announceTexts[currentTab]; }
+
+/* ===== ユーティリティ ===== */
+function activeAll(layer)           { return branches().filter(b=>!b.deleted&&b.layer===layer); }
+function find(uuid)                 { return branches().find(b=>b.uuid===uuid); }
+function childCount(uuid)           { return branches().filter(b=>!b.deleted&&b.parentUuid===uuid).length; }
+function globalNo(layer, uuid)      { return activeAll(layer).findIndex(b=>b.uuid===uuid)+1; }
+
+/* 同一親内での連番（1始まり） */
+function parentNo(uuid){
+  const b=find(uuid); if(!b)return 1;
+  const siblings=branches().filter(s=>!s.deleted&&s.layer===b.layer&&s.parentUuid===b.parentUuid);
+  return siblings.findIndex(s=>s.uuid===uuid)+1;
+}
+
+function pathLabel(b){
+  if(b.layer===1) return String(globalNo(1,b.uuid));
+  if(b.layer===2){
+    const p=find(b.parentUuid);
+    return `${p?globalNo(1,p.uuid):0}-${parentNo(b.uuid)}`;
+  }
+  if(b.layer===3){
+    const p2=find(b.parentUuid); const p1=p2?find(p2.parentUuid):null;
+    return `${p1?globalNo(1,p1.uuid):0}-${p2?parentNo(p2.uuid):0}-${parentNo(b.uuid)}`;
+  }
+  return '';
+}
+
+function canAddChildToL1(parentUuid){
+  const a1=activeAll(1);
+  const idx=a1.findIndex(b=>b.uuid===parentUuid);
+  if(idx===-1||childCount(parentUuid)>=MAX_CHILDREN) return false;
+  for(let i=0;i<idx;i++) if(childCount(a1[i].uuid)===0) return false;
+  return true;
+}
+function canAddChildToL2(parentUuid){
+  return childCount(parentUuid) < MAX_CHILDREN;
+}
+
+/* ===== モーダル ===== */
+function openDeleteModal(uuid){
+  const b=find(uuid); if(!b)return;
+  const list=activeAll(b.layer);
+  const no=list.findIndex(x=>x.uuid===uuid)+1;
+  const hasFollowing=no<list.length;
+  document.getElementById('modalTitle').textContent=`「${b.label}」を削除しますか？`;
+  document.getElementById('modalBody').textContent=`第${b.layer}階層 ${no}番の分岐を削除します。`;
+  document.getElementById('modalWarn').style.display=hasFollowing?'block':'none';
+  pendingDeleteUuid=uuid;
+  document.getElementById('modalOverlay').classList.add('open');
+  document.getElementById('modalConfirmBtn').onclick=()=>confirmDelete();
+}
+function closeModal(){ document.getElementById('modalOverlay').classList.remove('open'); pendingDeleteUuid=null; }
+function confirmDelete(){
+  if(!pendingDeleteUuid)return;
+  const b=find(pendingDeleteUuid); if(!b)return;
+  b.deleted=true;
+  expandedSet.delete(pendingDeleteUuid);
+  if(selUuid===pendingDeleteUuid)selUuid=null;
+  closeModal(); render();
+}
+document.getElementById('modalOverlay').addEventListener('click',e=>{ if(e.target===document.getElementById('modalOverlay'))closeModal(); });
+
+/* ===== ドラッグ&ドロップ ===== */
+function onDragStart(e,uuid,layer){
+  dragUuid=uuid; dragLayer=layer;
+  e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',uuid);
+  setTimeout(()=>{ const el=document.querySelector(`[data-uuid="${uuid}"] .branch-row`); if(el)el.classList.add('dragging'); },0);
+}
+function onDragEnd(){
+  document.querySelectorAll('.branch-row.dragging,.branch-row.drag-over').forEach(el=>el.classList.remove('dragging','drag-over'));
+  dragUuid=null; dragLayer=null;
+}
+function onDragOver(e,uuid){
+  e.preventDefault(); e.dataTransfer.dropEffect='move';
+  if(uuid===dragUuid)return;
+  const target=find(uuid),dragging=find(dragUuid);
+  if(!target||!dragging||target.layer!==dragging.layer)return;
+  document.querySelectorAll('.branch-row.drag-over').forEach(el=>el.classList.remove('drag-over'));
+  const el=document.querySelector(`[data-uuid="${uuid}"] .branch-row`);
+  if(el)el.classList.add('drag-over');
+}
+function relinkParents(layer){
+  if(layer===1)return;
+  const moved=activeAll(layer), parents=activeAll(layer-1);
+  moved.forEach((b,i)=>{ b.parentUuid=parents[i]?parents[i].uuid:null; });
+}
+function onDrop(e,targetUuid){
+  e.preventDefault();
+  document.querySelectorAll('.branch-row.drag-over').forEach(el=>el.classList.remove('drag-over'));
+  if(!dragUuid||dragUuid===targetUuid)return;
+  const dragging=find(dragUuid),target=find(targetUuid);
+  if(!dragging||!target||dragging.layer!==target.layer)return;
+  const layer=dragging.layer;
+  const actives=activeAll(layer);
+  const fromIdx=actives.findIndex(b=>b.uuid===dragUuid);
+  const toIdx=actives.findIndex(b=>b.uuid===targetUuid);
+  if(fromIdx===-1||toIdx===-1)return;
+  const idxMap=branches().reduce((acc,b,i)=>{ if(!b.deleted&&b.layer===layer)acc.push(i); return acc; },[]);
+  const [moved]=branches().splice(idxMap[fromIdx],1);
+  const insertAt=branches().findIndex(b=>b.uuid===targetUuid);
+  branches().splice(insertAt+(fromIdx<toIdx?1:0),0,moved);
+  relinkParents(layer);
+  dragUuid=null; dragLayer=null; render();
+}
+
+/* 表示用ソート：親番号→子番号の順に並べる */
+function sortedForDisplay(branches){
+  return [...branches].sort((a,b)=>{
+    const pathA=pathLabel(a).split('-').map(Number);
+    const pathB=pathLabel(b).split('-').map(Number);
+    for(let i=0;i<Math.max(pathA.length,pathB.length);i++){
+      const diff=(pathA[i]||0)-(pathB[i]||0);
+      if(diff!==0)return diff;
+    }
+    return 0;
+  });
+}
+function lastDescendantIndex(uuid){
+  let idx=branches().findIndex(b=>b.uuid===uuid);
+  const children=branches().filter(b=>!b.deleted&&b.parentUuid===uuid);
+  for(const child of children){
+    const childLast=lastDescendantIndex(child.uuid);
+    if(childLast>idx) idx=childLast;
+  }
+  return idx;
+}
+
+/* ===== 追加 / 選択 ===== */
+function addBranch(layer){
+  if(layer===1){
+    counter++;
+    const uuid='u'+Date.now().toString(36)+counter;
+    branches().push({uuid,parentUuid:null,layer,label:`新しい分岐 ${counter}`,deleted:false,action:'ai',voiceText:'',transferNos:[]});
+    render(); return;
+  }
+  const sel=find(selUuid);
+  if(layer===2&&(!sel||sel.layer!==1))return;
+  if(layer===3&&(!sel||sel.layer!==2))return;
+  const parentUuid=selUuid;
+  if(layer===2&&!canAddChildToL1(parentUuid))return;
+  if(layer===3&&!canAddChildToL2(parentUuid))return;
+  counter++;
+  const uuid='u'+Date.now().toString(36)+counter;
+  const newBranch={uuid,parentUuid,layer,label:`新しい分岐 ${counter}`,deleted:false,action:'ai',voiceText:'',transferNos:[]};
+
+  if(parentUuid){
+    const siblings=branches().filter(b=>!b.deleted&&b.parentUuid===parentUuid);
+    if(siblings.length>0){
+      const lastSibling=siblings[siblings.length-1];
+      const insertIdx=lastDescendantIndex(lastSibling.uuid)+1;
+      branches().splice(insertIdx,0,newBranch);
+    } else {
+      const parentIdx=branches().findIndex(b=>b.uuid===parentUuid)+1;
+      branches().splice(parentIdx,0,newBranch);
+    }
+  } else {
+    branches().push(newBranch);
+  }
+  render();
+}
+function selectBranch(uuid){ selUuid=selUuid===uuid?null:uuid; render(); }
+function toggleExpand(uuid){ expandedSet.has(uuid)?expandedSet.delete(uuid):expandedSet.add(uuid); render(); }
+
+/* ===== 自動アナウンス生成 ===== */
+function buildAutoAnnounce(parentUuid){
+  // parentUuid===null → 第1階層の分岐一覧アナウンス
+  const children = parentUuid===null
+    ? branches().filter(b=>!b.deleted&&b.layer===1&&b.parentUuid===null)
+    : branches().filter(b=>!b.deleted&&b.parentUuid===parentUuid);
+  const sorted=sortedForDisplay(children);
+  if(!sorted.length) return null;
+
+  const parts=sorted.map(child=>{
+    const no = parentUuid===null
+      ? globalNo(1,child.uuid)   // L1は通し番号
+      : parentNo(child.uuid);    // L2/L3は親内連番
+    return `${child.label}については ${no} を`;
+  });
+
+  let text='';
+  if(parts.length===1){
+    text=`${parts[0]}押してください。`;
+  } else {
+    const last=parts.pop();
+    text=`${parts.join('、')}、${last}押してください。`;
+  }
+  return text;
+}
+
+/* ===== detail panel builder ===== */
+function buildDetailPanel(b){
+  const panel=document.createElement('div');
+  panel.className='detail-panel';
+
+  // アクション（AI回答のみ）
+  const actionRow=document.createElement('div'); actionRow.className='field-row';
+  actionRow.innerHTML=`
+    <div class="field-label">アクション</div>
+    <div class="field-body">
+      <select class="action-select" id="action-${b.uuid}">
+        <option value="ai" ${(b.action==='ai'||!b.action)?'selected':''}>AI回答</option>
+      </select>
+    </div>`;
+  panel.appendChild(actionRow);
+
+  // AI回答エリア
+  const aiContainer=document.createElement('div'); aiContainer.id=`ai-container-${b.uuid}`;
+
+  const aiRow=document.createElement('div'); aiRow.className='field-row';
+  aiRow.innerHTML=`
+    <div class="field-label">AI応答前の<br>再生テキスト</div>
+    <div class="field-body">
+      <div class="voice-box">
+        <div style="position:relative">
+          <textarea class="voice-textarea" id="vtext-${b.uuid}" maxlength="200" placeholder="発信音の後にご質問をお話しください。AIが回答いたします。" style="padding-right:44px">${b.voiceText||''}</textarea>
+          <span style="position:absolute;bottom:8px;right:10px;font-size:11px;color:#bbb" id="vcount-wrap-${b.uuid}"><span id="vcount-${b.uuid}">${(b.voiceText||'').length}</span>/200</span>
+        </div>
+        <div class="player">
+          <button class="play-btn" title="再生"><i class="ti ti-player-play"></i></button>
+          <span class="player-time">0:00/0:24</span>
+          <div class="player-bar"><div class="player-prog"></div></div>
+        </div>
+      </div>
+    </div>`;
+  aiContainer.appendChild(aiRow);
+  panel.appendChild(aiContainer);
+
+  // イベント：テキストエリア文字数カウント
+  const ta=panel.querySelector(`#vtext-${b.uuid}`);
+  if(ta){
+    ta.addEventListener('input',e=>{
+      b.voiceText=e.target.value;
+      const cnt=document.getElementById(`vcount-${b.uuid}`);
+      if(cnt)cnt.textContent=e.target.value.length;
+    });
+  }
+
+  return panel;
+}
+
+/* ===== row + wrap builder ===== */
+function makeWrap(b, layer, isSelected, isDim, onClickFn){
+  const isExpanded=expandedSet.has(b.uuid);
+
+  const wrap=document.createElement('div');
+  wrap.className='branch-wrap'+(isExpanded?' expanded':'');
+  wrap.setAttribute('data-uuid',b.uuid);
+  wrap.setAttribute('draggable','true');
+
+  // drag events on wrap
+  wrap.addEventListener('dragstart',e=>onDragStart(e,b.uuid,layer));
+  wrap.addEventListener('dragend',  ()=>onDragEnd());
+  wrap.addEventListener('dragover', e=>{ e.preventDefault(); onDragOver(e,b.uuid); });
+  wrap.addEventListener('drop',     e=>onDrop(e,b.uuid));
+
+  // --- row ---
+  const row=document.createElement('div');
+  row.className='branch-row'+(isSelected?' selected':'')+(isDim?' dim':'');
+
+  // クリック判定
+  let downX=0,downY=0,didDrag=false;
+  row.addEventListener('mousedown',e=>{ downX=e.clientX; downY=e.clientY; didDrag=false; });
+  row.addEventListener('mousemove',e=>{ if(Math.abs(e.clientX-downX)>5||Math.abs(e.clientY-downY)>5)didDrag=true; });
+  row.addEventListener('mouseup',()=>{ if(!didDrag)onClickFn(); });
+
+  const no=globalNo(layer,b.uuid);
+  const label=b.label||'';
+
+  row.innerHTML=`
+    <div class="drag-handle" title="ドラッグして並び替え"><i class="ti ti-grip-vertical"></i></div>
+    ${layer===1
+      ? `<div class="display-no">${no}</div>`
+      : `<span class="path-badge">${pathLabel(b)}</span>`
+    }
+    <input class="branch-name-input" type="text" value="${label}" maxlength="20" placeholder="分岐名を入力">
+    <span class="branch-char-count">${label.length}/20</span>
+    <div class="row-sep"></div>
+    <button class="trash-btn" title="削除"><i class="ti ti-trash"></i></button>
+    <button class="expand-btn ${isExpanded?'open':''}" title="展開"><i class="ti ti-chevron-down"></i></button>`;
+
+  // 分岐名入力
+  const nameInput=row.querySelector('.branch-name-input');
+  const charCount=row.querySelector('.branch-char-count');
+  nameInput.addEventListener('input',e=>{
+    b.label=e.target.value;
+    charCount.textContent=`${e.target.value.length}/20`;
+  });
+  nameInput.addEventListener('mousedown',e=>e.stopPropagation());
+  nameInput.addEventListener('mouseup',e=>e.stopPropagation());
+
+  // ゴミ箱
+  row.querySelector('.trash-btn').addEventListener('mousedown',e=>e.stopPropagation());
+  row.querySelector('.trash-btn').addEventListener('mouseup',  e=>e.stopPropagation());
+  row.querySelector('.trash-btn').addEventListener('click',    e=>{ e.stopPropagation(); openDeleteModal(b.uuid); });
+
+  // 展開ボタン
+  row.querySelector('.expand-btn').addEventListener('mousedown',e=>e.stopPropagation());
+  row.querySelector('.expand-btn').addEventListener('mouseup',  e=>e.stopPropagation());
+  row.querySelector('.expand-btn').addEventListener('click',    e=>{ e.stopPropagation(); toggleExpand(b.uuid); });
+
+  row.querySelector('.drag-handle').addEventListener('mousedown',e=>e.stopPropagation());
+
+  wrap.appendChild(row);
+
+  // --- detail panel ---
+  if(isExpanded){
+    wrap.appendChild(buildDetailPanel(b));
+  }
+
+  return wrap;
+}
+
+/* ===== 階層アナウンス描画 ===== */
+function renderLayerAnnounce(layer){
+  const el=document.getElementById(`announce${layer}`);
+  if(!el)return;
+  el.innerHTML='';
+
+  if(layer===1){
+    const text=buildAutoAnnounce(null);
+    if(!text)return;
+    // 常に自動上書き
+    announceTexts()['L1']=text;
+    const block=document.createElement('div'); block.className='announce-block';
+    block.innerHTML=`<div class="announce-block-header"><i class="ti ti-robot" style="font-size:11px"></i>自動生成アナウンス</div>`;
+    const ta=document.createElement('textarea');
+    ta.className='announce-textarea';
+    ta.value=text;
+    ta.addEventListener('input',e=>{ S.announceTexts['L1']=e.target.value; });
+    block.appendChild(ta);
+    el.appendChild(block);
+    return;
+  }
+
+  const parents=activeAll(layer-1);
+  parents.forEach(parent=>{
+    const text=buildAutoAnnounce(parent.uuid);
+    if(!text)return;
+    const key=`L${layer}_${parent.uuid}`;
+    // 常に自動上書き
+    announceTexts()[key]=text;
+    const block=document.createElement('div'); block.className='announce-block';
+    block.innerHTML=`
+      <div class="announce-block-header"><i class="ti ti-robot" style="font-size:11px"></i>自動生成アナウンス</div>
+      <div class="announce-parent-label">${pathLabel(parent)}「${parent.label}」を選択した場合</div>`;
+    const ta=document.createElement('textarea');
+    ta.className='announce-textarea';
+    ta.value=text;
+    ta.addEventListener('input',e=>{ S.announceTexts[key]=e.target.value; });
+    block.appendChild(ta);
+    el.appendChild(block);
+  });
+}
+
+/* ===== render ===== */
+function render(){
+  const sel=find(selUuid);
+  const selLayer=sel?sel.layer:0;
+
+  /* アナウンス（全階層） */
+  renderLayerAnnounce(1);
+  renderLayerAnnounce(2);
+  renderLayerAnnounce(3);
+
+  /* L1 */
+  const l1el=document.getElementById('layer1'); l1el.innerHTML='';
+  const a1=activeAll(1);
+  if(!a1.length) l1el.innerHTML='<div class="hint">分岐がありません</div>';
+  else a1.forEach(b=>l1el.appendChild(makeWrap(b,1,selUuid===b.uuid,false,()=>selectBranch(b.uuid))));
+
+  /* L2 hint & btn */
+  const l2hint=document.getElementById('l2hint');
+  const addL2=document.getElementById('addL2Btn');
+  if(selUuid&&selLayer===1){
+    const ok=canAddChildToL1(selUuid);
+    const selIdx=a1.findIndex(b=>b.uuid===selUuid);
+    if(childCount(selUuid)>=MAX_CHILDREN){
+      l2hint.innerHTML=`<div class="warn-hint"><i class="ti ti-alert-triangle"></i> 子分岐は上限（${MAX_CHILDREN}個）に達しています</div>`;
+    } else if(!ok){
+      const missing=[];
+      for(let i=0;i<selIdx;i++) if(childCount(a1[i].uuid)===0) missing.push(`${i+1}番`);
+      l2hint.innerHTML=`<div class="warn-hint"><i class="ti ti-alert-triangle"></i> ${missing.join('・')}の子分岐を先に作成してください</div>`;
+    } else { l2hint.innerHTML=''; }
+    addL2.disabled=!ok;
+  } else { l2hint.innerHTML=''; addL2.disabled=true; }
+
+  /* L2 全一覧 */
+  const l2el=document.getElementById('layer2'); l2el.innerHTML='';
+  const a2=activeAll(2);
+  if(!a2.length) l2el.innerHTML='<div class="hint">分岐がありません</div>';
+  else sortedForDisplay(a2).forEach(b=>{ const isDim=selUuid&&selLayer===1&&b.parentUuid!==selUuid; l2el.appendChild(makeWrap(b,2,selUuid===b.uuid,isDim,()=>selectBranch(b.uuid))); });
+
+  /* L3 hint & btn */
+  const l3hint=document.getElementById('l3hint');
+  const addL3=document.getElementById('addL3Btn');
+  if(selUuid&&selLayer===2){
+    const ok=canAddChildToL2(selUuid);
+    if(!ok){
+      l3hint.innerHTML=`<div class="warn-hint"><i class="ti ti-alert-triangle"></i> 子分岐は上限（${MAX_CHILDREN}個）に達しています</div>`;
+    } else { l3hint.innerHTML=''; }
+    addL3.disabled=!ok;
+  } else { l3hint.innerHTML=''; addL3.disabled=true; }
+
+  /* L3 全一覧 */
+  const l3el=document.getElementById('layer3'); l3el.innerHTML='';
+  const a3=activeAll(3);
+  if(!a3.length) l3el.innerHTML='<div class="hint">分岐がありません</div>';
+  else sortedForDisplay(a3).forEach(b=>{ const isDim=selUuid&&selLayer===2&&b.parentUuid!==selUuid; l3el.appendChild(makeWrap(b,3,selUuid===b.uuid,isDim,()=>selectBranch(b.uuid))); });
+}
+
+// 冒頭アナウンス文字数カウント
+const introTA=document.getElementById('intro-text');
+const introCount=document.getElementById('intro-count');
+if(introTA&&introCount){
+  introCount.textContent=introTA.value.length;
+  introTA.addEventListener('input',e=>{ introCount.textContent=e.target.value.length; });
+}
+
+// 冒頭営業時間外テキスト文字数カウント
+const introOhTA=document.getElementById('intro-oh-text');
+const introOhCount=document.getElementById('intro-oh-count');
+if(introOhTA&&introOhCount){
+  introOhTA.addEventListener('input',e=>{ introOhCount.textContent=e.target.value.length; });
+}
+
+function setIntroOutsideHours(val){
+  document.getElementById('intro-oh-off').className='toggle-opt'+(val?'':' active-off');
+  document.getElementById('intro-oh-on').className='toggle-opt'+(val?' active-on':'');
+  document.getElementById('intro-oh-detail').style.display=val?'block':'none';
+  // タブの表示切替
+  document.getElementById('hours-tabs').style.display=val?'block':'none';
+  if(!val) switchHoursTab('open'); // OFFに戻したら営業時間内に戻す
+}
+
+let currentHoursTab='open';
+function switchHoursTab(tab){
+  currentTab=tab;
+  currentHoursTab=tab;
+  selUuid=null;
+  expandedSet.clear();
+  document.getElementById('tab-open').className='hours-tab'+(tab==='open'?' active':'');
+  document.getElementById('tab-closed').className='hours-tab'+(tab==='closed'?' active':'');
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
